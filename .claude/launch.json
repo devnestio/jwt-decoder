@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "jwt-decoder",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["-m", "http.server", "7321", "--directory", "src"],
+      "port": 7321
+    },
+    {
+      "name": "jwt-tests",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["-m", "http.server", "7322", "--directory", "."],
+      "port": 7322
+    }
+  ]
+}

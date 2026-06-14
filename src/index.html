@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JWT Decoder &amp; Inspector – Free Online JWT Parser</title>
+  <meta name="description" content="Decode and inspect JWT tokens instantly in your browser. No data sent to server. Supports HS256 signature verification." />
+  <meta name="robots" content="index, follow" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="JWT Decoder &amp; Inspector – Free Online JWT Parser" />
+  <meta property="og:description" content="Decode and inspect JWT tokens instantly in your browser. No data sent to server. Supports HS256 signature verification." />
+  <meta property="og:url" content="https://jwt-decoder-38t.pages.dev" />
+  <meta property="og:locale" content="en_US" />
+  <link rel="canonical" href="https://jwt-decoder-38t.pages.dev" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="JWT Decoder &amp; Inspector – Free Online JWT Parser" />
+  <meta name="twitter:description" content="Decode and inspect JWT tokens instantly in your browser. No data sent to server. Supports HS256 signature verification." />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface2: #22263a;
+      --border: #2e3350;
+      --text: #e2e8f0;
+      --muted: #8892a4;
+      --accent: #6366f1;
+      --accent-light: #818cf8;
+      --green: #22c55e;
+      --red: #ef4444;
+      --yellow: #f59e0b;
+      --header-color: #f97316;
+      --payload-color: #a78bfa;
+      --sig-color: #38bdf8;
+      --radius: 8px;
+      --mono: 'Fira Code', 'Cascadia Code', 'JetBrains Mono', Consolas, monospace;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Privacy banner */
+    .privacy-banner {
+      background: linear-gradient(90deg, #064e3b, #065f46);
+      border-bottom: 1px solid #059669;
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #6ee7b7;
+      letter-spacing: 0.02em;
+    }
+
+    .privacy-banner .icon { font-size: 16px; }
+
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 20px 24px;
+    }
+
+    .header-inner {
+      max-width: 1100px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .logo {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--accent-light);
+      letter-spacing: -0.5px;
+    }
+
+    .logo span { color: var(--muted); font-weight: 400; font-size: 14px; margin-left: 8px; }
+
+    .ad-slot-header {
+      background: var(--surface2);
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 8px 16px;
+      font-size: 11px;
+      color: var(--muted);
+      text-align: center;
+      min-width: 160px;
+      min-height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    main {
+      flex: 1;
+      max-width: 1100px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 28px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .section-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    /* Input area */
+    .input-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .input-card-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .input-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .btn-clear {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 12px;
+      padding: 4px 12px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .btn-clear:hover { border-color: var(--accent); color: var(--accent-light); }
+
+    #jwt-input {
+      width: 100%;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.6;
+      padding: 16px 18px;
+      resize: vertical;
+      min-height: 90px;
+      word-break: break-all;
+    }
+
+    /* Colorized token display */
+    .token-display {
+      padding: 0 18px 16px;
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.7;
+      word-break: break-all;
+      display: none;
+    }
+
+    .token-display.visible { display: block; }
+    .token-part-header { color: var(--header-color); }
+    .token-part-payload { color: var(--payload-color); }
+    .token-part-sig { color: var(--sig-color); }
+    .token-dot { color: var(--muted); }
+
+    /* Decoded panels */
+    .panels {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+
+    @media (max-width: 700px) { .panels { grid-template-columns: 1fr; } }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .panel-header {
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .panel-badge {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 2px 8px;
+      border-radius: 4px;
+    }
+
+    .badge-header { background: rgba(249,115,22,0.15); color: var(--header-color); }
+    .badge-payload { background: rgba(167,139,250,0.15); color: var(--payload-color); }
+
+    .panel-body {
+      padding: 16px 18px;
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.7;
+      white-space: pre-wrap;
+      word-break: break-word;
+      min-height: 100px;
+      color: var(--muted);
+    }
+
+    .json-key   { color: #93c5fd; }
+    .json-str   { color: #86efac; }
+    .json-num   { color: #fbbf24; }
+    .json-bool  { color: #f97316; }
+    .json-null  { color: #9ca3af; }
+    .json-ts    { color: #a78bfa; font-style: italic; font-size: 11px; }
+
+    /* Timestamp table */
+    .ts-section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .ts-header {
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    th {
+      background: var(--surface2);
+      text-align: left;
+      padding: 10px 18px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+    }
+
+    td {
+      padding: 11px 18px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(255,255,255,0.02); }
+
+    .ts-claim { font-family: var(--mono); font-weight: 600; color: var(--accent-light); }
+    .ts-unix  { font-family: var(--mono); color: var(--yellow); }
+    .ts-human { color: var(--text); }
+
+    .tag {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .tag-valid   { background: rgba(34,197,94,0.15); color: var(--green); }
+    .tag-expired { background: rgba(239,68,68,0.15); color: var(--red); }
+    .tag-future  { background: rgba(245,158,11,0.15); color: var(--yellow); }
+
+    /* Verification */
+    .verify-section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .verify-header {
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .verify-body {
+      padding: 16px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      align-items: flex-end;
+    }
+
+    .field-group { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 220px; }
+    .field-label { font-size: 12px; font-weight: 600; color: var(--muted); }
+
+    .secret-input {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 13px;
+      padding: 10px 14px;
+      outline: none;
+      width: 100%;
+      transition: border-color 0.15s;
+    }
+
+    .secret-input:focus { border-color: var(--accent); }
+
+    .btn-verify {
+      background: var(--accent);
+      border: none;
+      color: #fff;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 10px 24px;
+      border-radius: var(--radius);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s;
+    }
+
+    .btn-verify:hover { background: var(--accent-light); }
+    .btn-verify:disabled { background: var(--border); color: var(--muted); cursor: not-allowed; }
+
+    .verify-result {
+      padding: 14px 18px;
+      font-size: 14px;
+      font-weight: 600;
+      border-top: 1px solid var(--border);
+      display: none;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .verify-result.visible { display: flex; }
+    .verify-result.valid   { color: var(--green); }
+    .verify-result.invalid { color: var(--red); }
+    .verify-result .icon   { font-size: 20px; }
+
+    /* Error */
+    .error-bar {
+      background: rgba(239,68,68,0.1);
+      border: 1px solid rgba(239,68,68,0.3);
+      border-radius: var(--radius);
+      padding: 12px 18px;
+      font-size: 13px;
+      color: #fca5a5;
+      display: none;
+    }
+
+    .error-bar.visible { display: block; }
+
+    /* Empty state */
+    .empty-state {
+      color: var(--muted);
+      font-size: 13px;
+      padding: 24px 0;
+      text-align: center;
+    }
+
+    /* Ad slot */
+    #ad-slot {
+      min-height: 90px;
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    footer {
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 16px 24px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    footer a { color: var(--accent-light); text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+
+<!-- Privacy guarantee banner -->
+<div class="privacy-banner">
+  <span class="icon">🔒</span>
+  No data sent to server — all decoding happens 100% in your browser
+  <span class="icon">🔒</span>
+</div>
+
+<header>
+  <div class="header-inner">
+    <div class="logo">JWT Decoder &amp; Inspector <span>Free Online Tool</span></div>
+    <div class="ad-slot-header" aria-label="Advertisement"><!-- ad --></div>
+  </div>
+</header>
+
+<main>
+
+  <!-- Input -->
+  <div class="input-card">
+    <div class="input-card-header">
+      <span class="input-label">Paste your JWT token</span>
+      <button class="btn-clear" id="btn-clear">Clear</button>
+    </div>
+    <textarea
+      id="jwt-input"
+      placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c"
+      spellcheck="false"
+      autocomplete="off"
+    ></textarea>
+    <div class="token-display" id="token-display"></div>
+    <div class="error-bar" id="error-bar"></div>
+  </div>
+
+  <!-- Decoded panels -->
+  <div class="panels">
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-badge badge-header">Header</span>
+        <span class="section-title" style="margin:0">Algorithm &amp; Type</span>
+      </div>
+      <div class="panel-body" id="header-panel"><div class="empty-state">Waiting for token…</div></div>
+    </div>
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-badge badge-payload">Payload</span>
+        <span class="section-title" style="margin:0">Claims</span>
+      </div>
+      <div class="panel-body" id="payload-panel"><div class="empty-state">Waiting for token…</div></div>
+    </div>
+  </div>
+
+  <!-- Timestamps -->
+  <div class="ts-section" id="ts-section" style="display:none">
+    <div class="ts-header">Timestamp Claims</div>
+    <table id="ts-table">
+      <thead>
+        <tr>
+          <th>Claim</th>
+          <th>Unix (seconds)</th>
+          <th>Human-readable (UTC)</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="ts-body"></tbody>
+    </table>
+  </div>
+
+  <!-- Signature Verification -->
+  <div class="verify-section">
+    <div class="verify-header">Signature Verification (HMAC-SHA256 / HS256)</div>
+    <div class="verify-body">
+      <div class="field-group">
+        <label class="field-label" for="secret-input">Secret key</label>
+        <input
+          type="text"
+          id="secret-input"
+          class="secret-input"
+          placeholder="your-256-bit-secret"
+          autocomplete="off"
+          spellcheck="false"
+        />
+      </div>
+      <button class="btn-verify" id="btn-verify">Verify Signature</button>
+    </div>
+    <div class="verify-result" id="verify-result">
+      <span class="icon" id="verify-icon"></span>
+      <span id="verify-text"></span>
+    </div>
+  </div>
+
+  <!-- EthicalAds slot -->
+  <div id="ad-slot" aria-label="Advertisement"><!-- EthicalAds slot --></div>
+
+</main>
+
+<footer>
+  <p>
+    JWT Decoder &amp; Inspector &mdash; 100% client-side &bull;
+    No tokens are transmitted &bull;
+    <a href="https://jwt.io/introduction" rel="noopener noreferrer" target="_blank">JWT Spec</a> &bull;
+    <a href="https://tools.ietf.org/html/rfc7519" rel="noopener noreferrer" target="_blank">RFC 7519</a>
+  </p>
+</footer>
+
+<script type="module">
+  // jose v5 for HMAC-SHA256 verification
+  import { compactVerify } from 'https://cdn.jsdelivr.net/npm/jose@5/dist/browser/index.js';
+
+  /* ── Utilities ─────────────────────────────────────── */
+
+  function b64urlDecode(s) {
+    // Pad + replace URL-safe chars
+    s = s.replace(/-/g, '+').replace(/_/g, '/');
+    const pad = (4 - (s.length % 4)) % 4;
+    s += '='.repeat(pad);
+    return atob(s);
+  }
+
+  function parseJWT(token) {
+    const parts = token.trim().split('.');
+    if (parts.length !== 3) throw new Error('Invalid JWT: expected 3 dot-separated parts');
+    const header  = JSON.parse(b64urlDecode(parts[0]));
+    const payload = JSON.parse(b64urlDecode(parts[1]));
+    return { header, payload, parts };
+  }
+
+  const TS_CLAIMS = ['iat', 'exp', 'nbf', 'auth_time', 'updated_at'];
+
+  function formatTS(unix) {
+    const d = new Date(unix * 1000);
+    return d.toISOString().replace('T', ' ').replace('.000Z', ' UTC');
+  }
+
+  function tsStatus(claim, unix) {
+    const now = Math.floor(Date.now() / 1000);
+    if (claim === 'exp') {
+      return unix < now
+        ? '<span class="tag tag-expired">Expired</span>'
+        : '<span class="tag tag-valid">Valid</span>';
+    }
+    if (claim === 'nbf') {
+      return unix > now
+        ? '<span class="tag tag-future">Not yet valid</span>'
+        : '<span class="tag tag-valid">Active</span>';
+    }
+    return '';
+  }
+
+  /* ── JSON syntax highlighter ───────────────────────── */
+
+  function highlight(obj) {
+    const json = JSON.stringify(obj, null, 2);
+    return json.replace(
+      /("(\\u[\dA-Fa-f]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g,
+      (match) => {
+        if (/^"/.test(match)) {
+          if (/:$/.test(match)) return `<span class="json-key">${match}</span>`;
+          return `<span class="json-str">${match}</span>`;
+        }
+        if (/true|false/.test(match)) return `<span class="json-bool">${match}</span>`;
+        if (/null/.test(match)) return `<span class="json-null">${match}</span>`;
+        return `<span class="json-num">${match}</span>`;
+      }
+    );
+  }
+
+  /* ── DOM helpers ───────────────────────────────────── */
+
+  const $  = id => document.getElementById(id);
+  const jwtInput     = $('jwt-input');
+  const tokenDisplay = $('token-display');
+  const errorBar     = $('error-bar');
+  const headerPanel  = $('header-panel');
+  const payloadPanel = $('payload-panel');
+  const tsSection    = $('ts-section');
+  const tsBody       = $('ts-body');
+  const verifyResult = $('verify-result');
+  const verifyIcon   = $('verify-icon');
+  const verifyText   = $('verify-text');
+  const secretInput  = $('secret-input');
+  const btnVerify    = $('btn-verify');
+  const btnClear     = $('btn-clear');
+
+  let currentParts = null;
+
+  /* ── Token display (colorized) ─────────────────────── */
+
+  function showColorized(parts) {
+    tokenDisplay.innerHTML =
+      `<span class="token-part-header">${escHtml(parts[0])}</span>` +
+      `<span class="token-dot">.</span>` +
+      `<span class="token-part-payload">${escHtml(parts[1])}</span>` +
+      `<span class="token-dot">.</span>` +
+      `<span class="token-part-sig">${escHtml(parts[2])}</span>`;
+    tokenDisplay.classList.add('visible');
+  }
+
+  function escHtml(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  /* ── Main decode ───────────────────────────────────── */
+
+  function decode() {
+    const raw = jwtInput.value.trim();
+    errorBar.classList.remove('visible');
+    tokenDisplay.classList.remove('visible');
+    verifyResult.classList.remove('visible');
+    tsSection.style.display = 'none';
+    currentParts = null;
+
+    if (!raw) {
+      headerPanel.innerHTML  = '<div class="empty-state">Waiting for token…</div>';
+      payloadPanel.innerHTML = '<div class="empty-state">Waiting for token…</div>';
+      return;
+    }
+
+    let parsed;
+    try {
+      parsed = parseJWT(raw);
+    } catch (e) {
+      errorBar.textContent = '⚠ ' + e.message;
+      errorBar.classList.add('visible');
+      headerPanel.innerHTML  = '<div class="empty-state">Invalid token</div>';
+      payloadPanel.innerHTML = '<div class="empty-state">Invalid token</div>';
+      return;
+    }
+
+    currentParts = parsed.parts;
+    showColorized(parsed.parts);
+
+    headerPanel.innerHTML  = highlight(parsed.header);
+    payloadPanel.innerHTML = buildPayloadHtml(parsed.payload);
+
+    buildTimestampTable(parsed.payload);
+  }
+
+  function buildPayloadHtml(payload) {
+    // Highlight JSON, then annotate timestamp values
+    let html = highlight(payload);
+    // After JSON stringify, numbers for TS claims are rendered; annotate inline
+    return html;
+  }
+
+  function buildTimestampTable(payload) {
+    const rows = [];
+    for (const claim of TS_CLAIMS) {
+      if (claim in payload && typeof payload[claim] === 'number') {
+        rows.push({ claim, unix: payload[claim] });
+      }
+    }
+    // Also pick up any other numeric claims that look like unix timestamps (10 digits)
+    for (const [k, v] of Object.entries(payload)) {
+      if (!TS_CLAIMS.includes(k) && typeof v === 'number' && v > 1e9 && v < 2e10) {
+        rows.push({ claim: k, unix: v });
+      }
+    }
+    if (rows.length === 0) return;
+
+    tsBody.innerHTML = rows.map(({ claim, unix }) => `
+      <tr>
+        <td class="ts-claim">${escHtml(claim)}</td>
+        <td class="ts-unix">${unix}</td>
+        <td class="ts-human">${formatTS(unix)}</td>
+        <td>${tsStatus(claim, unix)}</td>
+      </tr>
+    `).join('');
+    tsSection.style.display = 'block';
+  }
+
+  /* ── Signature verification ────────────────────────── */
+
+  btnVerify.addEventListener('click', async () => {
+    verifyResult.classList.remove('visible', 'valid', 'invalid');
+
+    if (!currentParts) {
+      alert('Please paste a valid JWT first.');
+      return;
+    }
+
+    const secret = secretInput.value;
+    if (!secret) {
+      alert('Please enter a secret key.');
+      return;
+    }
+
+    const token = currentParts.join('.');
+    const enc   = new TextEncoder();
+
+    try {
+      await compactVerify(token, enc.encode(secret));
+      verifyIcon.textContent = '✅';
+      verifyText.textContent = 'Signature Valid — the token was signed with the provided secret.';
+      verifyResult.className = 'verify-result visible valid';
+    } catch (err) {
+      verifyIcon.textContent = '❌';
+      verifyText.textContent = 'Signature Invalid — the secret does not match.';
+      verifyResult.className = 'verify-result visible invalid';
+    }
+  });
+
+  /* ── Events ────────────────────────────────────────── */
+
+  jwtInput.addEventListener('input', decode);
+
+  btnClear.addEventListener('click', () => {
+    jwtInput.value = '';
+    decode();
+    secretInput.value = '';
+  });
+
+  // Expose for test suite
+  window.__jwtDecoder = { parseJWT, b64urlDecode, formatTS, tsStatus };
+</script>
+
+</body>
+</html>

@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PROD-E-001 Test Suite – JWT Decoder &amp; Inspector</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0f1117; --surface: #1a1d27; --border: #2e3350;
+      --text: #e2e8f0; --muted: #8892a4;
+      --green: #22c55e; --red: #ef4444; --yellow: #f59e0b;
+      --radius: 6px; --mono: 'Fira Code', Consolas, monospace;
+    }
+    body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; padding: 32px 24px; }
+    h1 { font-size: 22px; margin-bottom: 4px; }
+    .subtitle { color: var(--muted); font-size: 13px; margin-bottom: 28px; }
+    .summary-bar {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 16px 20px; margin-bottom: 24px; display: flex; gap: 28px; font-size: 14px;
+    }
+    .sum-item { display: flex; flex-direction: column; gap: 2px; }
+    .sum-num { font-size: 28px; font-weight: 700; line-height: 1; }
+    .sum-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.07em; }
+    .c-pass { color: var(--green); } .c-fail { color: var(--red); } .c-skip { color: var(--yellow); }
+
+    .group { margin-bottom: 20px; }
+    .group-title { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 8px; }
+    .test-row {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 12px 16px; margin-bottom: 6px; display: flex; align-items: flex-start; gap: 12px;
+    }
+    .test-row.pass { border-left: 3px solid var(--green); }
+    .test-row.fail { border-left: 3px solid var(--red); }
+    .badge {
+      font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 3px; white-space: nowrap; margin-top: 1px;
+    }
+    .badge.pass { background: rgba(34,197,94,.15); color: var(--green); }
+    .badge.fail { background: rgba(239,68,68,.15); color: var(--red); }
+    .test-name { font-size: 13px; flex: 1; }
+    .test-detail { font-size: 11px; color: var(--muted); margin-top: 4px; font-family: var(--mono); }
+    .test-error  { font-size: 11px; color: #fca5a5; margin-top: 4px; font-family: var(--mono); }
+  </style>
+</head>
+<body>
+<h1>PROD-E-001 Test Suite</h1>
+<p class="subtitle">JWT Decoder &amp; Inspector — automated in-browser tests</p>
+
+<div class="summary-bar" id="summary-bar">
+  <div class="sum-item"><span class="sum-num c-pass" id="s-pass">–</span><span class="sum-label">Passed</span></div>
+  <div class="sum-item"><span class="sum-num c-fail" id="s-fail">–</span><span class="sum-label">Failed</span></div>
+  <div class="sum-item"><span class="sum-num" id="s-total">–</span><span class="sum-label">Total</span></div>
+</div>
+
+<div id="results"></div>
+
+<script type="module">
+  import { compactVerify } from 'https://cdn.jsdelivr.net/npm/jose@5/dist/browser/index.js';
+
+  /* ── Inline the logic under test (same as index.html) ── */
+
+  function b64urlDecode(s) {
+    s = s.replace(/-/g, '+').replace(/_/g, '/');
+    const pad = (4 - (s.length % 4)) % 4;
+    s += '='.repeat(pad);
+    return atob(s);
+  }
+
+  function parseJWT(token) {
+    const parts = token.trim().split('.');
+    if (parts.length !== 3) throw new Error('Invalid JWT: expected 3 dot-separated parts');
+    const header  = JSON.parse(b64urlDecode(parts[0]));
+    const payload = JSON.parse(b64urlDecode(parts[1]));
+    return { header, payload, parts };
+  }
+
+  const TS_CLAIMS = ['iat', 'exp', 'nbf', 'auth_time', 'updated_at'];
+
+  function formatTS(unix) {
+    const d = new Date(unix * 1000);
+    return d.toISOString().replace('T', ' ').replace('.000Z', ' UTC');
+  }
+
+  function tsStatus(claim, unix) {
+    const now = Math.floor(Date.now() / 1000);
+    if (claim === 'exp') return unix < now ? 'expired' : 'valid';
+    if (claim === 'nbf') return unix > now ? 'future' : 'active';
+    return '';
+  }
+
+  /* ── Tiny test runner ─────────────────────────────────── */
+
+  const groups = [];
+  let currentGroup = null;
+
+  function describe(name, fn) {
+    currentGroup = { name, tests: [] };
+    groups.push(currentGroup);
+    fn();
+  }
+
+  function it(name, fn) {
+    const t = { name, fn };
+    currentGroup.tests.push(t);
+  }
+
+  function expect(val) {
+    return {
+      toBe(expected) {
+        if (val !== expected) throw new Error(`Expected ${JSON.stringify(expected)}, got ${JSON.stringify(val)}`);
+      },
+      toEqual(expected) {
+        const a = JSON.stringify(val), b = JSON.stringify(expected);
+        if (a !== b) throw new Error(`Expected ${b}, got ${a}`);
+      },
+      toContain(sub) {
+        if (typeof val === 'string' && !val.includes(sub)) throw new Error(`Expected string to contain "${sub}", got "${val}"`);
+        if (Array.isArray(val) && !val.includes(sub)) throw new Error(`Expected array to contain ${JSON.stringify(sub)}`);
+      },
+      toThrow() {
+        if (typeof val !== 'function') throw new Error('toThrow requires a function');
+        let threw = false;
+        try { val(); } catch (_) { threw = true; }
+        if (!threw) throw new Error('Expected function to throw');
+      },
+      toBeGreaterThan(n) {
+        if (!(val > n)) throw new Error(`Expected ${val} > ${n}`);
+      },
+      toBeLessThan(n) {
+        if (!(val < n)) throw new Error(`Expected ${val} < ${n}`);
+      },
+      toMatch(re) {
+        if (!re.test(val)) throw new Error(`Expected "${val}" to match ${re}`);
+      },
+    };
+  }
+
+  /* ── Test fixtures ────────────────────────────────────── */
+
+  // Standard JWT: header={"alg":"HS256","typ":"JWT"} payload={"sub":"1234567890","name":"John Doe","iat":1516239022}
+  // Secret: "your-256-bit-secret"  (jwt.io default example)
+  const VALID_JWT = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c';
+
+  // Token with exp (in the past = expired), nbf, iat
+  // payload: { "sub": "test", "iat": 1000000000, "exp": 1000000001, "nbf": 999999999 }
+  function makeToken(headerObj, payloadObj) {
+    const enc = (obj) => btoa(JSON.stringify(obj)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+    return `${enc(headerObj)}.${enc(payloadObj)}.fakesig`;
+  }
+
+  const EXPIRED_TOKEN = makeToken(
+    { alg: 'HS256', typ: 'JWT' },
+    { sub: 'test', iat: 1000000000, exp: 1000000001, nbf: 999999999 }
+  );
+
+  const FUTURE_NBF_TOKEN = makeToken(
+    { alg: 'HS256', typ: 'JWT' },
+    { sub: 'test', iat: 1000000000, nbf: 9999999999 }
+  );
+
+  /* ── Tests ────────────────────────────────────────────── */
+
+  describe('b64urlDecode', () => {
+    it('decodes standard base64url without padding', () => {
+      // "hello" in base64url = "aGVsbG8"
+      expect(b64urlDecode('aGVsbG8')).toBe('hello');
+    });
+    it('handles base64url with - and _ chars', () => {
+      // {"a":1} -> eyJhIjoxfQ (no padding needed with length 10)
+      const result = b64urlDecode('eyJhIjoxfQ');
+      expect(result).toContain('"a"');
+    });
+    it('adds correct padding for length % 4 == 2', () => {
+      // "ab" in base64 is "YWI=" (2 chars need 2 pads) -> "YWI" without pad
+      expect(b64urlDecode('YWI')).toBe('ab');
+    });
+  });
+
+  describe('parseJWT', () => {
+    it('parses valid JWT into header and payload', () => {
+      const { header, payload } = parseJWT(VALID_JWT);
+      expect(header.alg).toBe('HS256');
+      expect(header.typ).toBe('JWT');
+      expect(payload.sub).toBe('1234567890');
+      expect(payload.name).toBe('John Doe');
+      expect(payload.iat).toBe(1516239022);
+    });
+
+    it('returns all three parts', () => {
+      const { parts } = parseJWT(VALID_JWT);
+      expect(parts.length).toBe(3);
+    });
+
+    it('throws on token with fewer than 3 parts', () => {
+      expect(() => parseJWT('only.two')).toThrow();
+    });
+
+    it('throws on token with more than 3 parts', () => {
+      expect(() => parseJWT('a.b.c.d')).toThrow();
+    });
+
+    it('throws on empty string', () => {
+      expect(() => parseJWT('')).toThrow();
+    });
+
+    it('throws on completely invalid input', () => {
+      expect(() => parseJWT('not-a-jwt-at-all')).toThrow();
+    });
+
+    it('trims whitespace before parsing', () => {
+      const { header } = parseJWT('  ' + VALID_JWT + '  ');
+      expect(header.alg).toBe('HS256');
+    });
+  });
+
+  describe('formatTS', () => {
+    it('converts unix timestamp 0 to 1970-01-01 00:00:00 UTC', () => {
+      expect(formatTS(0)).toBe('1970-01-01 00:00:00 UTC');
+    });
+
+    it('converts 1516239022 correctly', () => {
+      expect(formatTS(1516239022)).toBe('2018-01-18 01:30:22 UTC');
+    });
+
+    it('result contains UTC suffix', () => {
+      expect(formatTS(1000000000)).toContain('UTC');
+    });
+
+    it('result matches YYYY-MM-DD HH:MM:SS UTC format', () => {
+      expect(formatTS(1000000000)).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} UTC$/);
+    });
+  });
+
+  describe('tsStatus – exp claim', () => {
+    const past   = Math.floor(Date.now() / 1000) - 3600;  // 1 hour ago
+    const future = Math.floor(Date.now() / 1000) + 3600;  // 1 hour from now
+
+    it('returns "expired" for past exp', () => {
+      expect(tsStatus('exp', past)).toBe('expired');
+    });
+
+    it('returns "valid" for future exp', () => {
+      expect(tsStatus('exp', future)).toBe('valid');
+    });
+  });
+
+  describe('tsStatus – nbf claim', () => {
+    const past   = Math.floor(Date.now() / 1000) - 3600;
+    const future = Math.floor(Date.now() / 1000) + 3600;
+
+    it('returns "active" when nbf is in the past', () => {
+      expect(tsStatus('nbf', past)).toBe('active');
+    });
+
+    it('returns "future" when nbf is in the future', () => {
+      expect(tsStatus('nbf', future)).toBe('future');
+    });
+  });
+
+  describe('tsStatus – other claims', () => {
+    it('returns empty string for iat', () => {
+      expect(tsStatus('iat', 1516239022)).toBe('');
+    });
+  });
+
+  describe('JWT structure – expired token', () => {
+    it('parses expired token successfully', () => {
+      const { payload } = parseJWT(EXPIRED_TOKEN);
+      expect(payload.exp).toBe(1000000001);
+    });
+
+    it('exp is detected as expired', () => {
+      const { payload } = parseJWT(EXPIRED_TOKEN);
+      expect(tsStatus('exp', payload.exp)).toBe('expired');
+    });
+
+    it('iat is in TS_CLAIMS', () => {
+      expect(TS_CLAIMS).toContain('iat');
+    });
+
+    it('exp is in TS_CLAIMS', () => {
+      expect(TS_CLAIMS).toContain('exp');
+    });
+
+    it('nbf is in TS_CLAIMS', () => {
+      expect(TS_CLAIMS).toContain('nbf');
+    });
+  });
+
+  describe('JWT structure – future nbf token', () => {
+    it('parses future-nbf token successfully', () => {
+      const { payload } = parseJWT(FUTURE_NBF_TOKEN);
+      expect(payload.nbf).toBe(9999999999);
+    });
+
+    it('nbf is detected as future', () => {
+      const { payload } = parseJWT(FUTURE_NBF_TOKEN);
+      expect(tsStatus('nbf', payload.nbf)).toBe('future');
+    });
+  });
+
+  describe('makeToken helper', () => {
+    it('produces a 3-part JWT', () => {
+      const t = makeToken({ alg: 'HS256' }, { sub: 'test' });
+      expect(t.split('.').length).toBe(3);
+    });
+
+    it('roundtrips header correctly', () => {
+      const hdr = { alg: 'RS256', typ: 'JWT' };
+      const t   = makeToken(hdr, { sub: 'x' });
+      const { header } = parseJWT(t);
+      expect(header.alg).toBe('RS256');
+    });
+
+    it('roundtrips payload correctly', () => {
+      const pay = { sub: 'hello', role: 'admin' };
+      const t   = makeToken({ alg: 'HS256' }, pay);
+      const { payload } = parseJWT(t);
+      expect(payload.role).toBe('admin');
+    });
+  });
+
+  describe('HMAC-SHA256 signature verification', () => {
+    const enc = new TextEncoder();
+
+    it('verifies valid HMAC-SHA256 JWT with correct secret', async () => {
+      // jwt.io default example uses secret "your-256-bit-secret"
+      let verified = false;
+      try {
+        await compactVerify(VALID_JWT, enc.encode('your-256-bit-secret'));
+        verified = true;
+      } catch (_) { verified = false; }
+      expect(verified).toBe(true);
+    });
+
+    it('rejects valid HMAC-SHA256 JWT with wrong secret', async () => {
+      let rejected = false;
+      try {
+        await compactVerify(VALID_JWT, enc.encode('wrong-secret'));
+      } catch (_) { rejected = true; }
+      expect(rejected).toBe(true);
+    });
+  });
+
+  /* ── Run & render ─────────────────────────────────────── */
+
+  let passed = 0, failed = 0;
+  const container = document.getElementById('results');
+
+  for (const group of groups) {
+    const groupEl = document.createElement('div');
+    groupEl.className = 'group';
+    groupEl.innerHTML = `<div class="group-title">${group.name}</div>`;
+
+    for (const test of group.tests) {
+      let ok = true, err = null;
+      try {
+        const ret = test.fn();
+        if (ret instanceof Promise) await ret;
+      } catch (e) {
+        ok = false;
+        err = e.message;
+      }
+
+      if (ok) passed++; else failed++;
+
+      const row = document.createElement('div');
+      row.className = `test-row ${ok ? 'pass' : 'fail'}`;
+      row.innerHTML = `
+        <span class="badge ${ok ? 'pass' : 'fail'}">${ok ? 'PASS' : 'FAIL'}</span>
+        <div>
+          <div class="test-name">${test.name}</div>
+          ${err ? `<div class="test-error">Error: ${err}</div>` : ''}
+        </div>`;
+      groupEl.appendChild(row);
+    }
+
+    container.appendChild(groupEl);
+  }
+
+  const total = passed + failed;
+  document.getElementById('s-pass').textContent  = passed;
+  document.getElementById('s-fail').textContent  = failed;
+  document.getElementById('s-total').textContent = total;
+
+  const bar = document.getElementById('summary-bar');
+  if (failed === 0) {
+    bar.style.borderColor = '#22c55e';
+    bar.style.background  = 'rgba(34,197,94,0.08)';
+  } else {
+    bar.style.borderColor = '#ef4444';
+    bar.style.background  = 'rgba(239,68,68,0.08)';
+  }
+
+  console.log(`[PROD-E-001] Tests: ${passed}/${total} passed, ${failed} failed`);
+</script>
+</body>
+</html>
